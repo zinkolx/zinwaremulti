@@ -13182,9 +13182,10 @@ if GAME == "bb" then
                 -- clash: back to me twice in 1.5 s with whoever sent it right next to me
                 local otherRoot = otherInClash and rootOf(otherInClash)
                 local senderGap = (otherRoot and myRoot) and (otherRoot.Position - myRoot.Position).Magnitude or math.huge
-                if dist < 35 and ((#cameToMe >= 2 and senderGap < 28)
-                    or (mine and senderGap < 14 and math.max(track.speed, track.win) > 120)) then
-                    clashUntil = now + 0.5
+                local ballSpeed = math.max(track.speed, track.win)
+                if (#cameToMe >= 2 and dist < 32 and senderGap < 26)          -- it's actually bounced back to you
+                    or (mine and dist < 28 and senderGap < 12 and ballSpeed > 130) then  -- point-blank fast exchange
+                    clashUntil = now + 0.6
                 end
                 local clash = now < clashUntil
 
@@ -13196,15 +13197,11 @@ if GAME == "bb" then
                     end
                     local spamming = cfg.manual or (cfg.auto and cfg.clash and clash)
                     if spamming then
-                        local rate = cfg.manual and cfg.spamRate or math.min(cfg.spamRate * 1.5, 60)
-                        -- each frame earns rate x frame time presses; fire the whole ones (at most 3 per frame)
-                        -- and carry the rest, so the real rate matches even when FPS is lower than the rate
-                        if now - lastSpamAt > 0.3 then spamCredit = 1 end   -- fresh clash: press right away
-                        spamCredit = math.min(spamCredit + rate * dt, 3)
-                        local due = math.floor(spamCredit)
-                        if due > 0 then
-                            for _ = 1, due do press() end
-                            spamCredit -= due
+                        -- at most one tap per frame, and no faster than the rate, so each tap is a
+                        -- clean discrete parry and the block never gets held out (stuck sword)
+                        local rate = cfg.manual and cfg.spamRate or math.min(cfg.spamRate * 2, 60)
+                        if now - lastSpamAt >= 1 / math.max(rate, 1) then
+                            press()
                             lastSpamAt = now
                         end
                     elseif cfg.auto and mine and (not pending
